@@ -1,4 +1,9 @@
 package GestaoFuSEx.DTO;
 
-public class MesResumoDTO {
-}
+import java.math.BigDecimal;
+
+public record MesResumoDTO(
+        String mesReferencia,
+        BigDecimal totalValor,
+        long quantidadeLancamentos
+) {}

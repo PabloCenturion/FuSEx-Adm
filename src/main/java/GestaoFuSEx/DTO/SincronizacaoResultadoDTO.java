@@ -1,4 +1,7 @@
 package GestaoFuSEx.DTO;
 
-public class SincronizacaoResultadoDTO {
-}
+public record SincronizacaoResultadoDTO(
+        int ocsProcessadas,
+        int empenhosProcessados,
+        String mensagem
+) {}

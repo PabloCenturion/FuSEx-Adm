@@ -1,109 +1,99 @@
 package GestaoFuSEx.entity;
 
 import jakarta.persistence.*;
+import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "empenhos")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class EmpenhoEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String numeroEmpenho;
+    // Identificador para evitar duplicidade ao reimportar a planilha
+    @Column(name = "chave_unica", unique = true, length = 320)
+    private String chaveUnica;
 
-    @Column(nullable = false)
+    @Column(name = "mes_referencia", length = 40)
+    private String mesReferencia; // Ex: "FEVEREIRO DE 2026"
+
+    @Column(name = "numero_empenho", length = 100)
+    private String numeroEmpenho; // Coluna "NR EMPENHO"
+
+    @Column
     private Integer ano;
 
-    @Column(nullable = false)
+    @Column(name = "data_emissao")
     private LocalDate dataEmissao;
 
+    @Column(name = "tesouraria", nullable = false)
+    private boolean tesouraria;
+
+    @Column(name = "empenhada", nullable = false)
+    private boolean empenhada;
+
+    @Column(name = "nome_ocs", nullable = false, length = 255)
+    private String nomeOcs; // Coluna "Nome"
+
+    @Column(length = 30)
+    private String cnpj;
+
+    @Column(length = 80)
+    private String guia;
+
+    @Column(name = "plano_interno", length = 150)
+    private String planoInterno;
+
+    @Column(length = 120)
+    private String mapa;
+
+    @Column(name = "valor_unitario", precision = 15, scale = 2)
+    private BigDecimal valorUnitario; // Coluna "Valor"
+
+    @Column(name = "valor_total", precision = 15, scale = 2)
+    private BigDecimal valorTotal; // Coluna "Valor T"
+
+    // Valor efetivo considerado nos cálculos (Valor T se existir, senão Valor)
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal valor;
 
+    @Column(name = "nup_processo", length = 100)
+    private String nupProcesso;
+
+    @Column(name = "numero_nfs", length = 255)
+    private String numeroNfs;
+
+    @Column(name = "ordem_bancaria", length = 255)
+    private String ordemBancaria;
+
+    @Column(name = "possui_ordem_bancaria", nullable = false)
+    private boolean possuiOrdemBancaria;
+
+    private String objeto;
+
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private TipoEmpenho tipo;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
     private StatusEmpenho status;
 
     private String observacao;
 
-    @ManyToOne
-    @JoinColumn(name = "fornecedor_id", nullable = false)
+    // Relacionamentos opcionais (para não travar a importação caso não exista cadastro prévio)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fornecedor_id")
     private FornecedorEntity fornecedor;
 
-    public Long getId() {
-        return id;
-    }
-
-    public String getNumeroEmpenho() {
-        return numeroEmpenho;
-    }
-
-    public void setNumeroEmpenho(String numeroEmpenho) {
-        this.numeroEmpenho = numeroEmpenho;
-    }
-
-    public Integer getAno() {
-        return ano;
-    }
-
-    public void setAno(Integer ano) {
-        this.ano = ano;
-    }
-
-    public LocalDate getDataEmissao() {
-        return dataEmissao;
-    }
-
-    public void setDataEmissao(LocalDate dataEmissao) {
-        this.dataEmissao = dataEmissao;
-    }
-
-    public BigDecimal getValor() {
-        return valor;
-    }
-
-    public void setValor(BigDecimal valor) {
-        this.valor = valor;
-    }
-
-    public TipoEmpenho getTipo() {
-        return tipo;
-    }
-
-    public void setTipo(TipoEmpenho tipo) {
-        this.tipo = tipo;
-    }
-
-    public StatusEmpenho getStatus() {
-        return status;
-    }
-
-    public void setStatus(StatusEmpenho status) {
-        this.status = status;
-    }
-
-    public String getObservacao() {
-        return observacao;
-    }
-
-    public void setObservacao(String observacao) {
-        this.observacao = observacao;
-    }
-
-    public FornecedorEntity getFornecedor() {
-        return fornecedor;
-    }
-
-    public void setFornecedor(FornecedorEntity fornecedor) {
-        this.fornecedor = fornecedor;
-    }
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ocs_id")
+    private OcsEntity ocs;
 }
