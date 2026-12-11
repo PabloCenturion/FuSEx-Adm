@@ -1,0 +1,248 @@
+<div class="dashboard-container">
+    <!-- CABEÇALHO DO MÓDULO -->
+    <header class="dashboard-header">
+        <div class="identidade-institucional">
+            <span class="selo-fusex">FuSEx</span>
+            <div class="titulos-header">
+                <span class="subtitulo-om">EXÉRCITO BRASILEIRO · CONTROLE MENSAL DE REGULARIDADE</span>
+                <h1>Certidões Mensais por CNPJ (OCS)</h1>
+                <span class="timestamp-sync">
+                    SICAF · CADIN · Consulta Consolidada TCU (CEIS/CNEP) · CNJ / CNIA (Improbidade)
+                </span>
+            </div>
+        </div>
+
+        <div class="acoes-header">
+            <a routerLink="/" class="btn-secundario btn-nav">
+                ← Voltar ao Dashboard
+            </a>
+            <button
+                type="button"
+                class="btn-secundario"
+                (click)="carregarCnpjs()"
+                [disabled]="carregando || processandoLote"
+            >
+                {{ carregando ? 'Carregando...' : 'Atualizar CNPJs' }}
+            </button>
+        </div>
+    </header>
+
+    @if (mensagemStatus) {
+        <div class="alerta alerta-sucesso">{{ mensagemStatus }}</div>
+    }
+    @if (erroStatus) {
+        <div class="alerta alerta-erro">{{ erroStatus }}</div>
+    }
+
+    <!-- CARDS RESUMO -->
+    <section class="cards">
+        <div class="card card-empenhos">
+            <div class="card-topo">
+                <h3>CNPJs na Base</h3>
+                <span class="badge-modulo badge-eb">Mensal</span>
+            </div>
+            <p class="valor-principal">{{ totalCnpjs }}</p>
+            <span class="subinfo">Credenciadas / OCS listadas para consulta</span>
+        </div>
+
+        <div class="card card-ressarcimento">
+            <div class="card-topo">
+                <h3>Pacotes Completos</h3>
+                <span class="badge-modulo badge-fusex">4 de 4</span>
+            </div>
+            <p class="valor-principal">{{ totalPacotesCompletos }}</p>
+            <span class="subinfo">Com SICAF, CADIN, TCU e CNJ gerados</span>
+        </div>
+
+        <div class="card card-certidoes">
+            <div class="card-topo">
+                <h3>Pendentes</h3>
+                <span class="badge-modulo badge-alerta">Atenção</span>
+            </div>
+            <p class="valor-principal">{{ totalPacotesPendentes }}</p>
+            <span class="subinfo">Faltando ao menos uma certidão no mês</span>
+        </div>
+
+        <div class="card card-contratos">
+            <div class="card-topo">
+                <h3>Selecionados</h3>
+                <span class="badge-modulo badge-eb">Lote</span>
+            </div>
+            <p class="valor-principal">{{ selecionados.length }}</p>
+            <span class="subinfo">Marcados para geração coletiva</span>
+        </div>
+    </section>
+
+    <!-- BARRA DE AÇÃO COLETIVA -->
+    <section class="barra-lote">
+        <div class="lote-info">
+            <strong>Geração Coletiva:</strong>
+            <span>
+                Marque os CNPJs desejados na tabela ou gere diretamente os registros filtrados.
+            </span>
+        </div>
+
+        <div class="lote-acoes">
+            <button
+                type="button"
+                class="btn-secundario"
+                (click)="gerarEmLote(false)"
+                [disabled]="itensFiltrados.length === 0 || processandoLote"
+            >
+                Gerar Visíveis ({{ itensFiltrados.length }})
+            </button>
+
+            @if (selecionados.length > 0) {
+                <button
+                    type="button"
+                    class="btn-secundario"
+                    (click)="limparSelecao()"
+                >
+                    Limpar Seleção
+                </button>
+            }
+
+            <button
+                type="button"
+                class="btn-primario"
+                (click)="gerarEmLote(true)"
+                [disabled]="selecionados.length === 0 || processandoLote"
+            >
+                {{ processandoLote ? 'Gerando...' : 'Gerar Selecionados (' + selecionados.length + ')' }}
+            </button>
+        </div>
+    </section>
+
+    <!-- TABELA DE CNPJS E 4 CERTIDÕES -->
+    <section class="painel-tabela">
+        <div class="tabela-header">
+            <div class="abas-tabela">
+                <button
+                    type="button"
+                    [class.ativa]="filtroSituacao === 'TODOS'"
+                    (click)="filtroSituacao = 'TODOS'"
+                >
+                    Todos ({{ totalCnpjs }})
+                </button>
+                <button
+                    type="button"
+                    [class.ativa]="filtroSituacao === 'PENDENTES'"
+                    (click)="filtroSituacao = 'PENDENTES'"
+                >
+                    Pendentes ({{ totalPacotesPendentes }})
+                </button>
+                <button
+                    type="button"
+                    [class.ativa]="filtroSituacao === 'EMITIDAS'"
+                    (click)="filtroSituacao = 'EMITIDAS'"
+                >
+                    Completos ({{ totalPacotesCompletos }})
+                </button>
+                <button
+                    type="button"
+                    [class.ativa]="filtroSituacao === 'SELECIONADOS'"
+                    (click)="filtroSituacao = 'SELECIONADOS'"
+                >
+                    Selecionados ({{ selecionados.length }})
+                </button>
+            </div>
+
+            <input
+                type="text"
+                class="campo-busca"
+                [(ngModel)]="termoBusca"
+                placeholder="Buscar por nome da OCS, CNPJ, NUP, nº OCS ou especialidade..."
+            />
+        </div>
+
+        <div class="tabela-scroll tabela-scroll-fixa">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="col-check">
+                            <input
+                                type="checkbox"
+                                [checked]="todosVisiveisSelecionados"
+                                (change)="alternarTodosVisiveis()"
+                                title="Selecionar ou desmarcar todos os CNPJs visíveis"
+                            />
+                        </th>
+                        <th>OCS / CNPJ</th>
+                        <th>1. SICAF</th>
+                        <th>2. CADIN</th>
+                        <th>3. TCU Consolidada</th>
+                        <th>4. CNJ / CNIA</th>
+                        <th>Ação Individual</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (item of itensFiltrados; track item.id) {
+                        <tr [class.linha-selecionada]="item.selecionado">
+                            <td class="col-check">
+                                <input
+                                    type="checkbox"
+                                    [(ngModel)]="item.selecionado"
+                                />
+                            </td>
+
+                            <td class="col-nome">
+                                <strong>{{ item.nome }}</strong>
+                                <div class="subtexto-tabela">
+                                    CNPJ: <code>{{ item.cnpj }}</code>
+                                    @if (item.numeroOcs) {
+                                        · OCS: <code>{{ item.numeroOcs }}</code>
+                                    }
+                                </div>
+                                @if (item.nup) {
+                                    <div class="subtexto-tabela">
+                                        NUP: <code>{{ item.nup }}</code>
+                                    </div>
+                                }
+                                <div class="subtexto-tabela">
+                                    <span class="tag-esp">{{ item.especialidade }}</span>
+                                    · <strong>{{ contarEmitidas(item) }}/4</strong> emitidas
+                                </div>
+                            </td>
+
+                            @for (def of definicoesCertidoes; track def.tipo) {
+                                <td>
+                                    <button
+                                        type="button"
+                                        class="btn-certidao"
+                                        [class.emitida]="item.certidoes[def.tipo].status === 'EMITIDA'"
+                                        [class.pendente]="item.certidoes[def.tipo].status !== 'EMITIDA'"
+                                        [title]="def.detalhe + ' — Clique para gerar individualmente'"
+                                        (click)="gerarCertidaoIndividual(item, def.tipo)"
+                                    >
+                                        <span class="cert-status">
+                                            {{ item.certidoes[def.tipo].status === 'EMITIDA' ? '✓ Gerada' : 'Gerar' }}
+                                        </span>
+                                        <span class="cert-data">
+                                            {{ item.certidoes[def.tipo].ultimaEmissao || 'Pendente' }}
+                                        </span>
+                                    </button>
+                                </td>
+                            }
+
+                            <td>
+                                <button
+                                    type="button"
+                                    class="btn-gerar-tudo"
+                                    (click)="gerarTodasDaOcs(item)"
+                                >
+                                    Gerar Todas (4)
+                                </button>
+                            </td>
+                        </tr>
+                    } @empty {
+                        <tr>
+                            <td colspan="7" class="vazio-tabela">
+                                Nenhum CNPJ encontrado para os filtros selecionados.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

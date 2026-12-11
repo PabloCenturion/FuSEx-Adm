@@ -1,0 +1,212 @@
+@import '../dashboard/dashboard.component.css';
+
+.btn-nav {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* AMPLIA O CONTAINER DE ROLAGEM DA TABELA DE CONTRATOS */
+.painel-tabela .tabela-scroll,
+.painel-tabela .tabela-scroll.tabela-scroll-fixa {
+  max-height: calc(100vh - 150px) !important;
+  min-height: 620px !important;
+  overflow-y: auto;
+}
+
+.subtexto-tabela {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-top: 3px;
+}
+
+.filtros-direita {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.select-filtro {
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.datas-vigencia {
+  font-size: 0.8rem;
+  color: #1e293b;
+  margin-bottom: 5px;
+}
+
+.info-fiscal,
+.info-contato {
+  font-size: 0.82rem;
+  color: #0f172a;
+}
+
+.rotulo-mini {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-right: 4px;
+}
+
+.status-pill.vencido {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.status-pill.neutro {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.btn-editar-contrato {
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid #14533d;
+  background: #ffffff;
+  color: #14533d;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-editar-contrato:hover {
+  background: #14533d;
+  color: #ffffff;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+
+.modal-card.modal-contrato {
+  background: #ffffff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 780px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.28);
+}
+
+.modal-header,
+.modal-footer {
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #0f172a;
+}
+
+.modal-footer {
+  border-bottom: none;
+  border-top: 1px solid #e2e8f0;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.btn-fechar {
+  background: transparent;
+  border: none;
+  font-size: 1.1rem;
+  cursor: pointer;
+  color: #64748b;
+}
+
+.modal-body {
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bloco-form {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.bloco-form:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.bloco-form h3 {
+  margin: 0 0 10px 0;
+  font-size: 0.92rem;
+  color: #14533d;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.campo-span-2 {
+  grid-column: span 2;
+}
+
+.campo-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.campo-grupo label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.campo-grupo input,
+.campo-grupo select,
+.campo-grupo textarea {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 0.88rem;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+@media (max-width: 680px) {
+  .painel-tabela .tabela-scroll,
+  .painel-tabela .tabela-scroll.tabela-scroll-fixa {
+    max-height: calc(100vh - 200px) !important;
+    min-height: 400px !important;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .campo-span-2 {
+    grid-column: span 1;
+  }
+}

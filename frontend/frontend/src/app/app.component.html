@@ -1,1 +1,188 @@
-<router-outlet></router-outlet>
+<div class="app-shell" [class.sidebar-recolhida]="sidebarRecolhida">
+  <!-- TOPBAR COMPACTA -->
+  <header class="topbar">
+    <div class="topbar-esq">
+      <button
+        type="button"
+        class="btn-menu"
+        (click)="alternarSidebar()"
+        [title]="sidebarRecolhida ? 'Expandir menu' : 'Recolher menu'"
+      >
+        ☰
+      </button>
+
+      <div class="marca-topbar">
+        <span class="marca-sigla">FUSEX</span>
+        <span class="marca-divisor">·</span>
+        <span class="marca-nome">Saúde e Atendimento ao Beneficiário</span>
+      </div>
+    </div>
+
+    <div class="topbar-dir">
+      <span class="badge-ambiente">Ambiente Local · Pré-Login</span>
+    </div>
+  </header>
+
+  <div class="corpo-app">
+    <!-- MENU LATERAL CLICAVEL E EXPANSIVEL -->
+    <aside class="sidebar" [class.recolhida]="sidebarRecolhida">
+      <nav class="nav-principal">
+        <a
+          routerLink="/"
+          routerLinkActive="ativo"
+          [routerLinkActiveOptions]="{ exact: true }"
+          class="nav-item"
+          [title]="sidebarRecolhida ? 'Dashboard' : ''"
+        >
+          <span class="nav-icone">📊</span>
+          @if (!sidebarRecolhida) {
+            <div class="nav-texto">
+              <span class="nav-titulo">Dashboard</span>
+              <span class="nav-desc">Visão geral e execução</span>
+            </div>
+          }
+        </a>
+
+        <a
+          routerLink="/ressarcimento"
+          routerLinkActive="ativo"
+          class="nav-item"
+          [title]="sidebarRecolhida ? 'Ressarcimento' : ''"
+        >
+          <span class="nav-icone">📄</span>
+          @if (!sidebarRecolhida) {
+            <div class="nav-texto">
+              <span class="nav-titulo">Ressarcimento</span>
+              <span class="nav-desc">5ª RM, urgência e PDF</span>
+            </div>
+          }
+        </a>
+
+        <a
+          routerLink="/contratos"
+          routerLinkActive="ativo"
+          class="nav-item"
+          [title]="sidebarRecolhida ? 'Contratos (OCS)' : ''"
+        >
+          <span class="nav-icone">🏥</span>
+          @if (!sidebarRecolhida) {
+            <div class="nav-texto">
+              <span class="nav-titulo">Contratos (OCS)</span>
+              <span class="nav-desc">Vigência, fiscais e contatos</span>
+            </div>
+          }
+        </a>
+
+        <a
+          routerLink="/certidoes"
+          routerLinkActive="ativo"
+          class="nav-item"
+          [title]="sidebarRecolhida ? 'Certidões' : ''"
+        >
+          <span class="nav-icone">✅</span>
+          @if (!sidebarRecolhida) {
+            <div class="nav-texto">
+              <span class="nav-titulo">Certidões</span>
+              <span class="nav-desc">SICAF, CADIN, TCU e CNJ</span>
+            </div>
+          }
+        </a>
+
+        <!-- GRUPO EXPANSIVEL: SERVICOS AO BENEFICIARIO -->
+        <div class="grupo-expansivel">
+          <button
+            type="button"
+            class="nav-item nav-grupo-btn"
+            (click)="alternarGrupoServicos()"
+          >
+            <span class="nav-icone">🩺</span>
+            @if (!sidebarRecolhida) {
+              <div class="nav-texto">
+                <span class="nav-titulo">Atendimento &amp; Guias</span>
+                <span class="nav-desc">Serviços do beneficiário</span>
+              </div>
+              <span class="seta-grupo">{{ grupoServicosAberto ? '▾' : '▸' }}</span>
+            }
+          </button>
+
+          @if (!sidebarRecolhida && grupoServicosAberto) {
+            <div class="subitens-lista">
+              <button
+                type="button"
+                class="subitem-acao"
+                (click)="selecionarUtilidade('Guias de Encaminhamento')"
+              >
+                <span class="subitem-titulo">Guias de Encaminhamento</span>
+                <span class="subitem-detalhe">Emissão, validade e controle</span>
+              </button>
+
+              <button
+                type="button"
+                class="subitem-acao"
+                (click)="selecionarUtilidade('Marcação de Consulta')"
+              >
+                <span class="subitem-titulo">Marcação de Consulta</span>
+                <span class="subitem-detalhe">Agendamento e orientação OCS</span>
+              </button>
+
+              <button
+                type="button"
+                class="subitem-acao"
+                (click)="selecionarUtilidade('Fale Conosco')"
+              >
+                <span class="subitem-titulo">Fale Conosco</span>
+                <span class="subitem-detalhe">Canais, dúvidas e suporte</span>
+              </button>
+            </div>
+          }
+        </div>
+      </nav>
+
+      <!-- RODAPE DA SIDEBAR: PREPARADO PARA LOGIN FUTURO -->
+      <div class="sidebar-rodape">
+        @if (!sidebarRecolhida) {
+          <div class="cartao-usuario">
+            <div class="usuario-linha">
+              <span class="avatar-usuario">EB</span>
+              <div>
+                <div class="usuario-nome">Atendimento FuSEx</div>
+                <div class="usuario-sub">Login em breve</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-conta"
+              (click)="selecionarUtilidade('Acesso / Login')"
+            >
+              Área do Operador
+            </button>
+          </div>
+        } @else {
+          <button
+            type="button"
+            class="btn-conta-compacto"
+            (click)="selecionarUtilidade('Acesso / Login')"
+            title="Área do Operador (em breve)"
+          >
+            🔐
+          </button>
+        }
+      </div>
+    </aside>
+
+    <!-- AREA PRINCIPAL -->
+    <main class="conteudo-principal">
+      @if (mensagemUtilidade) {
+        <div class="aviso-utilidade">
+          <div>
+            <strong>{{ mensagemUtilidade.titulo }}:</strong>
+            <span>{{ mensagemUtilidade.descricao }}</span>
+          </div>
+          <button type="button" (click)="mensagemUtilidade = null">✕</button>
+        </div>
+      }
+
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>

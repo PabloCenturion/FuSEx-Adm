@@ -1,0 +1,384 @@
+<div class="dashboard-container">
+    <!-- CABEÇALHO DO MÓDULO -->
+    <header class="dashboard-header">
+        <div class="identidade-institucional">
+            <span class="selo-fusex">FuSEx</span>
+            <div class="titulos-header">
+                <span class="subtitulo-om">EXÉRCITO BRASILEIRO · FUNDO DE SAÚDE DO EXÉRCITO</span>
+                <h1>Gestão de Contratos e OCS Credenciadas</h1>
+                <span class="timestamp-sync">
+                    Controle de Vigência, Fiscalização (Titular / Substituto) e Contatos das Credenciadas
+                </span>
+            </div>
+        </div>
+
+        <div class="acoes-header">
+            <a routerLink="/" class="btn-secundario btn-nav">
+                ← Voltar ao Dashboard
+            </a>
+            <button
+                type="button"
+                class="btn-secundario"
+                (click)="carregarContratos()"
+                [disabled]="carregando"
+            >
+                {{ carregando ? 'Atualizando...' : 'Recarregar Lista' }}
+            </button>
+            <button type="button" class="btn-primario" (click)="abrirModalNovo()">
+                + Novo Contrato / OCS
+            </button>
+        </div>
+    </header>
+
+    @if (mensagemStatus) {
+        <div class="alerta alerta-sucesso">{{ mensagemStatus }}</div>
+    }
+    @if (erroStatus) {
+        <div class="alerta alerta-erro">{{ erroStatus }}</div>
+    }
+
+    <!-- CARDS RESUMO -->
+    <section class="cards">
+        <div class="card card-empenhos">
+            <div class="card-topo">
+                <h3>Total de Contratos</h3>
+                <span class="badge-modulo badge-eb">{{ totalAtivos }} ativos</span>
+            </div>
+            <p class="valor-principal">{{ totalContratos }}</p>
+            <span class="subinfo">OCS / Credenciadas na base contratual</span>
+        </div>
+
+        <div class="card card-ressarcimento">
+            <div class="card-topo">
+                <h3>Contratos Vigentes</h3>
+                <span class="badge-modulo badge-fusex">No Prazo</span>
+            </div>
+            <p class="valor-principal">{{ totalVigentes }}</p>
+            <span class="subinfo">Com prazo superior a 60 dias</span>
+        </div>
+
+        <div class="card card-certidoes">
+            <div class="card-topo">
+                <h3>A Vencer (≤ 60 dias)</h3>
+                <span class="badge-modulo badge-alerta">Atenção</span>
+            </div>
+            <p class="valor-principal">{{ totalAVencer }}</p>
+            <span class="subinfo">
+                Vencidos: <strong>{{ totalVencidos }}</strong> · Avaliar renovação / aditivo
+            </span>
+        </div>
+
+        <div class="card card-contratos">
+            <div class="card-topo">
+                <h3>Fichas a Completar</h3>
+                <span class="badge-modulo badge-eb">Cadastro</span>
+            </div>
+            <p class="valor-principal">{{ totalDadosIncompletos }}</p>
+            <span class="subinfo">Sem telefone, vigência ou fiscais informados</span>
+        </div>
+    </section>
+
+    <!-- PAINEL PRINCIPAL E TABELA -->
+    <section class="painel-tabela">
+        <div class="tabela-header">
+            <div class="abas-tabela">
+                <button
+                    type="button"
+                    [class.ativa]="filtroVigencia === 'TODOS'"
+                    (click)="filtroVigencia = 'TODOS'"
+                >
+                    Todos ({{ totalContratos }})
+                </button>
+                <button
+                    type="button"
+                    [class.ativa]="filtroVigencia === 'VIGENTE'"
+                    (click)="filtroVigencia = 'VIGENTE'"
+                >
+                    Vigentes ({{ totalVigentes }})
+                </button>
+                <button
+                    type="button"
+                    [class.ativa]="filtroVigencia === 'A_VENCER'"
+                    (click)="filtroVigencia = 'A_VENCER'"
+                >
+                    A Vencer ({{ totalAVencer }})
+                </button>
+                <button
+                    type="button"
+                    [class.ativa]="filtroVigencia === 'VENCIDO'"
+                    (click)="filtroVigencia = 'VENCIDO'"
+                >
+                    Vencidos ({{ totalVencidos }})
+                </button>
+            </div>
+
+            <div class="filtros-direita">
+                <select class="select-filtro" [(ngModel)]="filtroEspecialidade">
+                    <option value="TODAS">Todas as Especialidades</option>
+                    @for (esp of especialidadesDisponiveis; track esp) {
+                        <option [value]="esp">{{ esp }}</option>
+                    }
+                </select>
+
+                <input
+                    type="text"
+                    class="campo-busca"
+                    [(ngModel)]="termoBusca"
+                    placeholder="Buscar por OCS, contrato, CNPJ, NUP ou fiscal..."
+                />
+            </div>
+        </div>
+
+        <div class="tabela-scroll tabela-scroll-fixa">
+            <table>
+                <thead>
+                    <tr>
+                        <th>OCS / Contrato</th>
+                        <th>Especialidade</th>
+                        <th>Vigência</th>
+                        <th>Fiscalização</th>
+                        <th>Contatos</th>
+                        <th>Pendências</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (contrato of contratosFiltrados; track contrato.id ?? $index) {
+                        <tr>
+                            <td class="col-nome">
+                                <strong>{{ contrato.nome }}</strong>
+                                <div class="subtexto-tabela">
+                                    OCS: <code>{{ contrato.numeroOcs || '—' }}</code>
+                                    @if (contrato.numeroContrato) {
+                                        · Contrato: <code>{{ contrato.numeroContrato }}</code>
+                                    }
+                                </div>
+                                <div class="subtexto-tabela">
+                                    CNPJ: {{ formatarCnpj(contrato.cnpj) }}
+                                    @if (contrato.nup) {
+                                        · NUP: {{ contrato.nup }}
+                                    }
+                                </div>
+                            </td>
+
+                            <td>
+                                <span class="tag-esp">{{ contrato.especialidade || 'GERAL' }}</span>
+                            </td>
+
+                            <td>
+                                @if (contrato.dataInicioVigencia || contrato.dataFimVigencia) {
+                                    <div class="datas-vigencia">
+                                        {{ contrato.dataInicioVigencia ? (contrato.dataInicioVigencia | date:'dd/MM/yyyy') : '?' }}
+                                        até
+                                        <strong>{{ contrato.dataFimVigencia ? (contrato.dataFimVigencia | date:'dd/MM/yyyy') : '?' }}</strong>
+                                    </div>
+                                }
+                                <span
+                                    class="status-pill"
+                                    [class.pago]="obterSituacaoVigencia(contrato) === 'VIGENTE'"
+                                    [class.pendente]="obterSituacaoVigencia(contrato) === 'A_VENCER'"
+                                    [class.vencido]="obterSituacaoVigencia(contrato) === 'VENCIDO'"
+                                    [class.neutro]="obterSituacaoVigencia(contrato) === 'SEM_VIGENCIA'"
+                                >
+                                    {{ rotuloSituacaoVigencia(contrato) }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <div class="info-fiscal">
+                                    <span class="rotulo-mini">Titular:</span>
+                                    <strong>{{ contrato.fiscalTitular || 'Não definido' }}</strong>
+                                </div>
+                                <div class="subtexto-tabela">
+                                    <span class="rotulo-mini">Substituto:</span>
+                                    {{ contrato.fiscalSubstituto || 'Não definido' }}
+                                </div>
+                            </td>
+
+                            <td>
+                                <div class="info-contato">
+                                    <span>✉ {{ contrato.email || 'Sem e-mail' }}</span>
+                                </div>
+                                <div class="subtexto-tabela">
+                                    <span>☎ {{ contrato.telefone || 'Telefone pendente' }}</span>
+                                </div>
+                            </td>
+
+                            <td>
+                                @if (pendenciasDoContrato(contrato).length === 0) {
+                                    <span class="status-pill pago">Ficha Completa</span>
+                                } @else {
+                                    <span
+                                        class="status-pill pendente"
+                                        [title]="'Faltando: ' + pendenciasDoContrato(contrato).join(', ')"
+                                    >
+                                        Falta {{ pendenciasDoContrato(contrato).length }} item(ns)
+                                    </span>
+                                }
+                            </td>
+
+                            <td>
+                                <button
+                                    type="button"
+                                    class="btn-mini btn-editar-contrato"
+                                    (click)="editarContrato(contrato)"
+                                >
+                                    Detalhes / Editar
+                                </button>
+                            </td>
+                        </tr>
+                    } @empty {
+                        <tr>
+                            <td colspan="7" class="vazio-tabela">
+                                Nenhum contrato encontrado para os filtros aplicados.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- MODAL DETALHADO DE CONTRATO -->
+    @if (modalAberto) {
+        <div class="modal-backdrop" (click)="fecharModal()">
+            <div class="modal-card modal-contrato" (click)="$event.stopPropagation()">
+                <div class="modal-header">
+                    <div>
+                        <h2>{{ contratoSelecionadoId ? 'Ficha Detalhada do Contrato' : 'Novo Contrato / OCS' }}</h2>
+                        <span class="subtexto-tabela">
+                            Preencha ou atualize vigência, fiscais e contatos da credenciada
+                        </span>
+                    </div>
+                    <button type="button" class="btn-fechar" (click)="fecharModal()">✕</button>
+                </div>
+
+                <div class="modal-body">
+                    <!-- BLOCO 1: IDENTIFICAÇÃO -->
+                    <div class="bloco-form">
+                        <h3>1. Identificação da OCS e Processo</h3>
+                        <div class="form-grid">
+                            <div class="campo-grupo campo-span-2">
+                                <label>Razão Social / Nome da OCS *</label>
+                                <input type="text" [(ngModel)]="form.nome" placeholder="Nome completo da credenciada" />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>Número da OCS</label>
+                                <input type="text" [(ngModel)]="form.numeroOcs" placeholder="Ex: 012/2026" />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>Número do Contrato / Termo</label>
+                                <input type="text" [(ngModel)]="form.numeroContrato" placeholder="Ex: CT 045/2025-FuSEx" />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>CNPJ</label>
+                                <input type="text" [(ngModel)]="form.cnpj" placeholder="00.000.000/0000-00" />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>NUP do Processo</label>
+                                <input type="text" [(ngModel)]="form.nup" placeholder="65314.000000/2026-00" />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>Especialidade Principal</label>
+                                <input type="text" [(ngModel)]="form.especialidade" placeholder="Ex: FISIOTERAPIA, LABORATÓRIO..." />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>Situação Operacional</label>
+                                <select [(ngModel)]="form.ativa">
+                                    <option [ngValue]="true">Ativa / Credenciada</option>
+                                    <option [ngValue]="false">Inativa / Suspensa</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOCO 2: VIGÊNCIA -->
+                    <div class="bloco-form">
+                        <h3>2. Datas de Vigência</h3>
+                        <div class="form-grid">
+                            <div class="campo-grupo">
+                                <label>Início da Vigência</label>
+                                <input type="date" [(ngModel)]="form.dataInicioVigencia" />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>Término da Vigência</label>
+                                <input type="date" [(ngModel)]="form.dataFimVigencia" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOCO 3: FISCALIZAÇÃO -->
+                    <div class="bloco-form">
+                        <h3>3. Fiscais do Contrato</h3>
+                        <div class="form-grid">
+                            <div class="campo-grupo">
+                                <label>Fiscal Titular (Posto/Grad e Nome)</label>
+                                <input
+                                    type="text"
+                                    [(ngModel)]="form.fiscalTitular"
+                                    placeholder="Ex: 1º Ten Med Fulano de Tal"
+                                />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>Fiscal Substituto (Posto/Grad e Nome)</label>
+                                <input
+                                    type="text"
+                                    [(ngModel)]="form.fiscalSubstituto"
+                                    placeholder="Ex: 2º Sgt Sau Beltrano"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BLOCO 4: CONTATOS E OBSERVAÇÕES -->
+                    <div class="bloco-form">
+                        <h3>4. Contatos e Observações</h3>
+                        <div class="form-grid">
+                            <div class="campo-grupo">
+                                <label>E-mail Institucional / Faturamento</label>
+                                <input
+                                    type="email"
+                                    [(ngModel)]="form.email"
+                                    placeholder="contato@clinica.com.br"
+                                />
+                            </div>
+
+                            <div class="campo-grupo">
+                                <label>Telefone / WhatsApp (opcional por enquanto)</label>
+                                <input
+                                    type="text"
+                                    [(ngModel)]="form.telefone"
+                                    placeholder="(45) 99999-0000"
+                                />
+                            </div>
+
+                            <div class="campo-grupo campo-span-2">
+                                <label>Observações Administrativas / Aditivos</label>
+                                <textarea
+                                    rows="2"
+                                    [(ngModel)]="form.observacoes"
+                                    placeholder="Anotações sobre aditivos, contato da recepção, horários ou pendências..."
+                                ></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn-secundario" (click)="fecharModal()">Cancelar</button>
+                    <button type="button" class="btn-primario" (click)="salvarContrato()">
+                        Salvar Alterações
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>

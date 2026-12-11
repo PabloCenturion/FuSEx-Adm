@@ -1,1 +1,20 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+
+  --fusex-green: #0f8a5f;
+  --fusex-green-dark: #0b6b4a;
+
+  --fusex-gold: #d6ab2f;
+
+  --fusex-blue: #0066b3;
+
+  --background: #f5f7fa;
+  --card: #ffffff;
+
+  --text-primary: #1f2937;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--background);
+}

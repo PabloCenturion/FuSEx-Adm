@@ -1,0 +1,133 @@
+@import '../dashboard/dashboard.component.css';
+
+.btn-nav {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.barra-lote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #14533d;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+}
+
+.lote-info {
+  font-size: 0.85rem;
+  color: #1e293b;
+}
+
+.lote-acoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.painel-tabela .tabela-scroll,
+.painel-tabela .tabela-scroll.tabela-scroll-fixa {
+  max-height: calc(100vh - 210px) !important;
+  min-height: 540px !important;
+  overflow-y: auto;
+}
+
+.col-check {
+  width: 42px;
+  text-align: center;
+}
+
+.col-check input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: #14533d;
+}
+
+.linha-selecionada td {
+  background: #f0fdf4;
+}
+
+.subtexto-tabela {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-top: 3px;
+}
+
+.btn-certidao {
+  width: 100%;
+  min-width: 118px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-certidao.pendente:hover {
+  background: #e6f2ed;
+  border-color: #14533d;
+}
+
+.btn-certidao.emitida {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
+}
+
+.btn-certidao.emitida:hover {
+  background: #bbf7d0;
+}
+
+.cert-status {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.cert-data {
+  font-size: 0.7rem;
+  color: #475569;
+}
+
+.btn-certidao.emitida .cert-data {
+  color: #166534;
+}
+
+.btn-gerar-tudo {
+  padding: 7px 11px;
+  border-radius: 7px;
+  border: 1px solid #14533d;
+  background: #14533d;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.btn-gerar-tudo:hover {
+  background: #0f3d2d;
+}
+
+@media (max-width: 680px) {
+  .painel-tabela .tabela-scroll,
+  .painel-tabela .tabela-scroll.tabela-scroll-fixa {
+    max-height: calc(100vh - 240px) !important;
+    min-height: 380px !important;
+  }
+}
