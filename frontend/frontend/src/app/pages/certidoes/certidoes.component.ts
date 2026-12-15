@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
+
 
 export type TipoCertidaoMensal = 'SICAF' | 'CADIN' | 'TCU_CONSOLIDADA' | 'CNJ_CNIA';
 
@@ -29,10 +30,24 @@ export interface OcsCertidoesItem {
   certidoes: Record<TipoCertidaoMensal, RegistroCertidao>;
 }
 
+export interface CertidaoSalvaApi {
+  id: number;
+  cnpj: string;
+  razaoSocial?: string | null;
+  numeroNe?: string | null;
+  categoria?: string | null;
+  situacao?: string | null;
+  dataEmissao?: string | null;
+  dataValidade?: string | null;
+  observacao?: string | null;
+  caminhoArquivoPdf?: string | null;
+}
+
 interface OcsApiRaw {
   id?: number | string;
   nome?: string | null;
   numeroOcs?: string | null;
+  numeroContrato?: string | null;
   cnpj?: string | null;
   nup?: string | null;
   especialidade?: string | null;
@@ -56,6 +71,12 @@ export class CertidoesComponent implements OnInit {
   processandoLote = false;
   mensagemStatus = '';
   erroStatus = '';
+
+  // Modal / painel de certidões já emitidas da OCS selecionada
+  modalOcsAberto = false;
+  ocsSelecionadaModal: OcsCertidoesItem | null = null;
+  certidoesHistoricoModal: CertidaoSalvaApi[] = [];
+  carregandoHistorico = false;
 
   readonly definicoesCertidoes: {
     tipo: TipoCertidaoMensal;
@@ -151,6 +172,57 @@ export class CertidoesComponent implements OnInit {
       });
   }
 
+  abrirDetalhesOcs(item: OcsCertidoesItem): void {
+    this.ocsSelecionadaModal = item;
+    this.certidoesHistoricoModal = [];
+    this.modalOcsAberto = true;
+
+    if (!item.cnpjLimpo || item.cnpjLimpo.length !== 14) {
+      this.carregandoHistorico = false;
+      return;
+    }
+
+    this.carregandoHistorico = true;
+    const params = new HttpParams().set('cnpj', item.cnpjLimpo);
+
+    this.http
+      .get<CertidaoSalvaApi[]>(`${this.apiUrl}/certidoes`, { params })
+      .pipe(catchError(() => of([] as CertidaoSalvaApi[])))
+      .subscribe({
+        next: (lista) => {
+          const ordenadas = (Array.isArray(lista) ? lista : []).sort((a, b) => {
+            const dataA = a.dataEmissao ? new Date(a.dataEmissao).getTime() : 0;
+            const dataB = b.dataEmissao ? new Date(b.dataEmissao).getTime() : 0;
+            if (dataB !== dataA) return dataB - dataA;
+            return (b.id ?? 0) - (a.id ?? 0);
+          });
+          this.certidoesHistoricoModal = ordenadas;
+
+          if (ordenadas.length > 0 && !item.certidoes.TCU_CONSOLIDADA.ultimaEmissao) {
+            const maisRecente = ordenadas[0];
+            const sit = String(maisRecente.situacao ?? '').toUpperCase();
+            item.certidoes.TCU_CONSOLIDADA = {
+              ...item.certidoes.TCU_CONSOLIDADA,
+              status:
+                sit === 'COM_PENDENCIA' || sit === 'INDISPONIVEL' ? 'ALERTA' : 'EMITIDA',
+              ultimaEmissao: this.formatarDataHoraIso(maisRecente.dataEmissao)
+            };
+          }
+
+          this.carregandoHistorico = false;
+        },
+        error: () => {
+          this.carregandoHistorico = false;
+        }
+      });
+  }
+
+  fecharDetalhesOcs(): void {
+    this.modalOcsAberto = false;
+    this.ocsSelecionadaModal = null;
+    this.certidoesHistoricoModal = [];
+  }
+
   alternarTodosVisiveis(): void {
     const marcar = !this.todosVisiveisSelecionados;
     for (const item of this.itensFiltrados) {
@@ -181,15 +253,87 @@ export class CertidoesComponent implements OnInit {
 
   gerarCertidaoIndividual(item: OcsCertidoesItem, tipo: TipoCertidaoMensal): void {
     this.erroStatus = '';
-    const agora = this.formatarDataHoraAtual();
+    this.mensagemStatus = '';
+
+    if (tipo !== 'TCU_CONSOLIDADA') {
+      const agora = this.formatarDataHoraAtual();
+      item.certidoes[tipo] = {
+        ...item.certidoes[tipo],
+        status: 'EMITIDA',
+        ultimaEmissao: agora
+      };
+      this.mensagemStatus = `${item.certidoes[tipo].nomeCurto} gerada para ${item.nome} (${item.cnpj}).`;
+      return;
+    }
+
+    if (!item.cnpjLimpo || item.cnpjLimpo.length !== 14) {
+      this.erroStatus = `CNPJ inválido ou ausente para ${item.nome}.`;
+      return;
+    }
+
+    if (item.certidoes[tipo].status === 'PROCESSANDO') {
+      return;
+    }
 
     item.certidoes[tipo] = {
       ...item.certidoes[tipo],
-      status: 'EMITIDA',
-      ultimaEmissao: agora
+      status: 'PROCESSANDO'
     };
 
-    this.mensagemStatus = `${item.certidoes[tipo].nomeCurto} gerada para ${item.nome} (${item.cnpj}).`;
+    let params = new HttpParams().set('cnpj', item.cnpjLimpo);
+    const referenciaNe = item.numeroOcs || item.nup;
+    if (referenciaNe) {
+      params = params.set('numeroNe', referenciaNe);
+    }
+
+    this.http
+      .post<any>(`${this.apiUrl}/certidoes/tcu`, null, { params })
+      .subscribe({
+        next: (res) => {
+          const agora = this.formatarDataHoraAtual();
+          const situacaoApi = String(res?.situacao ?? '').toUpperCase();
+          const novoStatus: StatusCertidao =
+            situacaoApi === 'COM_PENDENCIA' || situacaoApi === 'INDISPONIVEL'
+              ? 'ALERTA'
+              : 'EMITIDA';
+
+          item.certidoes[tipo] = {
+            ...item.certidoes[tipo],
+            status: novoStatus,
+            ultimaEmissao: agora
+          };
+
+          this.mensagemStatus = `TCU Consolidada emitida para ${item.nome} (${item.cnpj}).`;
+
+          if (this.modalOcsAberto && this.ocsSelecionadaModal?.cnpjLimpo === item.cnpjLimpo) {
+            this.abrirDetalhesOcs(item);
+          }
+        },
+        error: (err) => {
+          item.certidoes[tipo] = {
+            ...item.certidoes[tipo],
+            status: 'PENDENTE'
+          };
+          this.erroStatus =
+            err?.error?.message ||
+            `Falha ao emitir TCU Consolidada para ${item.nome} (${item.cnpj}).`;
+        }
+      });
+  }
+
+  abrirPdfCertidao(certidaoId: number): void {
+    this.http
+      .get(`${this.apiUrl}/certidoes/${certidaoId}/pdf`, { responseType: 'blob' })
+      .subscribe({
+        next: (blob) => {
+          const urlPdf = URL.createObjectURL(blob);
+          window.open(urlPdf, '_blank');
+          setTimeout(() => URL.revokeObjectURL(urlPdf), 60000);
+        },
+        error: () => {
+          this.erroStatus = 'Não foi possível abrir o PDF no navegador.';
+        }
+      });
   }
 
   gerarEmLote(apenasSelecionados = true): void {
@@ -222,64 +366,94 @@ export class CertidoesComponent implements OnInit {
     return Object.values(item.certidoes).filter((c) => c.status === 'EMITIDA').length;
   }
 
+  private resolverCnpjENup(
+    cnpjRaw?: string | null,
+    nupRaw?: string | null
+  ): { cnpjLimpo: string; nup: string } {
+    const textoCnpj = (cnpjRaw ?? '').trim();
+    const digitosCnpj = textoCnpj.replace(/\D/g, '');
+
+    const textoNup = (nupRaw ?? '').trim();
+    const digitosNup = textoNup.replace(/\D/g, '');
+
+    let cnpjLimpo = '';
+    let nupResolvido = '';
+
+    if (digitosCnpj.length === 14) {
+      cnpjLimpo = digitosCnpj;
+    } else if (digitosCnpj.length >= 15) {
+      nupResolvido = digitosCnpj;
+    }
+
+    if (digitosNup.length === 14 && !cnpjLimpo) {
+      cnpjLimpo = digitosNup;
+    } else if (digitosNup.length >= 15 && !nupResolvido) {
+      nupResolvido = digitosNup;
+    } else if (textoNup && textoNup !== '-' && textoNup !== '—' && !nupResolvido) {
+      nupResolvido = textoNup;
+    }
+
+    return { cnpjLimpo, nup: nupResolvido };
+  }
+
+  private limparEspecialidade(valor?: string | null): string | null {
+    if (!valor) return null;
+    const t = valor.trim().toUpperCase();
+    if (
+      !t ||
+      t === '-' ||
+      t === '—' ||
+      t === 'NÃO INFORMADA' ||
+      t === 'NAO INFORMADA' ||
+      /^\d{4,6}\.\d{4,8}\/\d{4}-\d{2}$/.test(t) ||
+      /^\d{1,2}\/\d{4}$/.test(t)
+    ) {
+      return null;
+    }
+    return t;
+  }
+
   private normalizarCnpjs(listaBruta: OcsApiRaw[]): OcsCertidoesItem[] {
     const mapa = new Map<string, OcsCertidoesItem>();
 
     listaBruta.forEach((raw, idx) => {
-      const nomeLimpo = (raw.nome ?? '').trim();
-      const numeroOcs = (raw.numeroOcs ?? '').trim();
+      const nome = (raw.nome ?? '').trim();
+      const numOcs = (raw.numeroOcs ?? '').trim();
 
-      const nomePareceApenasCodigo =
-        !nomeLimpo ||
-        nomeLimpo === '-' ||
-        nomeLimpo === '—' ||
-        /^\d{1,4}\/\d{4}$/.test(nomeLimpo) ||
-        /^\d{10,}$/.test(nomeLimpo.replace(/\D/g, ''));
-
-      const campoCnpjTexto = (raw.cnpj ?? '').trim();
-      const digitosCnpj = campoCnpjTexto.replace(/\D/g, '');
-
-      const campoNupTexto = (raw.nup ?? '').trim();
-      const digitosNup = campoNupTexto.replace(/\D/g, '');
-
-      let cnpjLimpo = '';
-      let nupResolvido = '';
-
-      if (digitosCnpj.length === 14) {
-        cnpjLimpo = digitosCnpj;
-      } else if (digitosCnpj.length >= 15) {
-        nupResolvido = digitosCnpj;
-      }
-
-      if (digitosNup.length === 14 && !cnpjLimpo) {
-        cnpjLimpo = digitosNup;
-      } else if (digitosNup.length >= 15 && !nupResolvido) {
-        nupResolvido = digitosNup;
-      } else if (digitosNup.length > 0 && !nupResolvido) {
-        nupResolvido = campoNupTexto || digitosNup;
-      }
-
-      if (nomePareceApenasCodigo && !cnpjLimpo) {
+      if ((!nome || nome === '-' || nome === '—') && (!numOcs || numOcs === '-' || numOcs === '—')) {
         return;
       }
 
-      const chave = cnpjLimpo || (numeroOcs || nomeLimpo).toUpperCase();
-      if (!chave || mapa.has(chave)) return;
+      if (/^\d{1,2}\/\d{4}$/.test(nome) && !numOcs) {
+        return;
+      }
+
+      const chave = (numOcs || nome).toUpperCase();
+      if (mapa.has(chave)) return;
+
+      const { cnpjLimpo, nup } = this.resolverCnpjENup(raw.cnpj, raw.nup);
 
       mapa.set(chave, {
         id: String(raw.id ?? idx + 1),
-        numeroOcs,
-        nome: nomeLimpo || `OCS ${numeroOcs || idx + 1}`,
+        numeroOcs: numOcs,
+        nome: nome || `OCS ${numOcs}`,
         cnpj: cnpjLimpo ? this.formatarCnpj(cnpjLimpo) : 'CNPJ não informado',
         cnpjLimpo,
-        nup: nupResolvido,
-        especialidade: (raw.especialidade ?? 'GERAL').trim().toUpperCase(),
+        nup,
+        especialidade: this.limparEspecialidade(raw.especialidade) ?? 'GERAL',
         selecionado: false,
         certidoes: this.criarPacoteCertidoesPadrao()
       });
     });
 
-    return Array.from(mapa.values());
+    const chaveOrdem = (texto: string) =>
+      texto
+        .replace(/^[^a-zA-ZÀ-ÿ0-9]+/, '')
+        .trim();
+
+    return Array.from(mapa.values()).sort((a, b) =>
+      chaveOrdem(a.nome).localeCompare(chaveOrdem(b.nome), 'pt', { sensitivity: 'base' })
+    );
   }
 
   private criarPacoteCertidoesPadrao(): Record<TipoCertidaoMensal, RegistroCertidao> {
@@ -316,6 +490,15 @@ export class CertidoesComponent implements OnInit {
     const d = cnpj.replace(/\D/g, '');
     if (d.length !== 14) return 'CNPJ não informado';
     return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+  }
+
+  private formatarDataHoraIso(dataIso?: string | null): string {
+    if (!dataIso) return '';
+    const data = new Date(dataIso);
+    if (Number.isNaN(data.getTime())) return '';
+    const dia = data.toLocaleDateString('pt-BR');
+    const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return `${dia} ${hora}`;
   }
 
   private formatarDataHoraAtual(): string {

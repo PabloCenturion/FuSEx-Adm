@@ -78,18 +78,18 @@
         <div class="lote-info">
             <strong>Geração Coletiva:</strong>
             <span>
-                Marque os CNPJs desejados na tabela ou gere diretamente os registros filtrados.
+                Apenas a emissão individual da Consolidada TCU está ativa no momento. Clique na OCS para ver PDFs já emitidos.
             </span>
         </div>
 
         <div class="lote-acoes">
             <button
                 type="button"
-                class="btn-secundario"
-                (click)="gerarEmLote(false)"
-                [disabled]="itensFiltrados.length === 0 || processandoLote"
+                class="btn-secundario btn-indisponivel"
+                [disabled]="true"
+                title="Gerar Visíveis (indisponivel no momento)"
             >
-                Gerar Visíveis ({{ itensFiltrados.length }})
+                Gerar Visíveis ({{ itensFiltrados.length }}) (indisponivel no momento)
             </button>
 
             @if (selecionados.length > 0) {
@@ -104,11 +104,11 @@
 
             <button
                 type="button"
-                class="btn-primario"
-                (click)="gerarEmLote(true)"
-                [disabled]="selecionados.length === 0 || processandoLote"
+                class="btn-primario btn-indisponivel"
+                [disabled]="true"
+                title="Gerar Selecionados (indisponivel no momento)"
             >
-                {{ processandoLote ? 'Gerando...' : 'Gerar Selecionados (' + selecionados.length + ')' }}
+                Gerar Selecionados ({{ selecionados.length }}) (indisponivel no momento)
             </button>
         </div>
     </section>
@@ -185,7 +185,11 @@
                                 />
                             </td>
 
-                            <td class="col-nome">
+                            <td
+                                class="col-nome col-ocs-clicavel"
+                                title="Clique para ver as certidões já emitidas e abrir o PDF"
+                                (click)="abrirDetalhesOcs(item)"
+                            >
                                 <strong>{{ item.nome }}</strong>
                                 <div class="subtexto-tabela">
                                     CNPJ: <code>{{ item.cnpj }}</code>
@@ -206,31 +210,55 @@
 
                             @for (def of definicoesCertidoes; track def.tipo) {
                                 <td>
-                                    <button
-                                        type="button"
-                                        class="btn-certidao"
-                                        [class.emitida]="item.certidoes[def.tipo].status === 'EMITIDA'"
-                                        [class.pendente]="item.certidoes[def.tipo].status !== 'EMITIDA'"
-                                        [title]="def.detalhe + ' — Clique para gerar individualmente'"
-                                        (click)="gerarCertidaoIndividual(item, def.tipo)"
-                                    >
-                                        <span class="cert-status">
-                                            {{ item.certidoes[def.tipo].status === 'EMITIDA' ? '✓ Gerada' : 'Gerar' }}
-                                        </span>
-                                        <span class="cert-data">
-                                            {{ item.certidoes[def.tipo].ultimaEmissao || 'Pendente' }}
-                                        </span>
-                                    </button>
+                                    @if (def.tipo === 'TCU_CONSOLIDADA') {
+                                        <button
+                                            type="button"
+                                            class="btn-certidao"
+                                            [class.emitida]="item.certidoes[def.tipo].status === 'EMITIDA'"
+                                            [class.pendente]="item.certidoes[def.tipo].status !== 'EMITIDA'"
+                                            [disabled]="item.certidoes[def.tipo].status === 'PROCESSANDO'"
+                                            [title]="def.detalhe + ' — Clique para gerar individualmente'"
+                                            (click)="gerarCertidaoIndividual(item, def.tipo)"
+                                        >
+                                            <span class="cert-status">
+                                                @if (item.certidoes[def.tipo].status === 'PROCESSANDO') {
+                                                    Gerando...
+                                                } @else if (item.certidoes[def.tipo].status === 'EMITIDA') {
+                                                    ✓ Gerada
+                                                } @else {
+                                                    Gerar
+                                                }
+                                            </span>
+                                            <span class="cert-data">
+                                                {{ item.certidoes[def.tipo].ultimaEmissao || 'Pendente' }}
+                                            </span>
+                                        </button>
+                                    } @else {
+                                        <button
+                                            type="button"
+                                            class="btn-certidao btn-indisponivel"
+                                            [disabled]="true"
+                                            [title]="def.detalhe + ' (indisponivel no momento)'"
+                                        >
+                                            <span class="cert-status">
+                                                Gerar (indisponivel no momento)
+                                            </span>
+                                            <span class="cert-data">
+                                                Indisponível
+                                            </span>
+                                        </button>
+                                    }
                                 </td>
                             }
 
                             <td>
                                 <button
                                     type="button"
-                                    class="btn-gerar-tudo"
-                                    (click)="gerarTodasDaOcs(item)"
+                                    class="btn-gerar-tudo btn-indisponivel"
+                                    [disabled]="true"
+                                    title="Gerar Todas (indisponivel no momento)"
                                 >
-                                    Gerar Todas (4)
+                                    Gerar Todas (4) (indisponivel no momento)
                                 </button>
                             </td>
                         </tr>
@@ -245,4 +273,109 @@
             </table>
         </div>
     </section>
+
+    <!-- MODAL DE CERTIDÕES JÁ EMITIDAS DA OCS -->
+    @if (modalOcsAberto && ocsSelecionadaModal) {
+        <div
+            class="modal-backdrop"
+            (click)="fecharDetalhesOcs()"
+        >
+            <div
+                class="modal-conteudo"
+                (click)="$event.stopPropagation()"
+            >
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-titulo">{{ ocsSelecionadaModal.nome }}</h2>
+                        <div class="modal-subtitulo">
+                            CNPJ: <code>{{ ocsSelecionadaModal.cnpj }}</code>
+                            @if (ocsSelecionadaModal.numeroOcs) {
+                                · OCS: <code>{{ ocsSelecionadaModal.numeroOcs }}</code>
+                            }
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        class="btn-fechar-modal"
+                        aria-label="Fechar modal"
+                        title="Fechar modal"
+                        (click)="fecharDetalhesOcs()"
+                    >
+                        ×
+                    </button>
+                </div>
+
+                <!-- 1. SICAF -->
+                <div class="secao-certidao-modal">
+                    <h3 class="titulo-secao-modal">1. SICAF</h3>
+                    <div class="alerta-modal-indisponivel">
+                        <strong>Alerta:</strong> Nenhuma certidão disponível no momento — módulo SICAF indisponível.
+                    </div>
+                </div>
+
+                <!-- 2. CADIN -->
+                <div class="secao-certidao-modal">
+                    <h3 class="titulo-secao-modal">2. CADIN</h3>
+                    <div class="alerta-modal-indisponivel">
+                        <strong>Alerta:</strong> Nenhuma certidão disponível no momento — módulo CADIN indisponível.
+                    </div>
+                </div>
+
+                <!-- 3. TCU CONSOLIDADA -->
+                <div class="secao-certidao-modal secao-ativa-modal">
+                    <h3 class="titulo-secao-modal">3. TCU Consolidada (mais recentes primeiro)</h3>
+
+                    @if (carregandoHistorico) {
+                        <p class="texto-vazio-modal">Carregando certidões salvas...</p>
+                    } @else if (certidoesHistoricoModal.length === 0) {
+                        <div class="alerta-modal-vazio">
+                            <strong>Alerta:</strong> Nenhuma certidão TCU Consolidada emitida anteriormente para este CNPJ.
+                        </div>
+                    } @else {
+                        <table class="tabela-historico-modal">
+                            <thead>
+                                <tr>
+                                    <th>Categoria</th>
+                                    <th>Situação</th>
+                                    <th>Emissão</th>
+                                    <th>PDF</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (cert of certidoesHistoricoModal; track cert.id) {
+                                    <tr>
+                                        <td><strong>{{ cert.categoria || 'CONSOLIDADA_TCU' }}</strong></td>
+                                        <td>{{ cert.situacao || 'EMITIDA' }}</td>
+                                        <td>{{ cert.dataEmissao ? (cert.dataEmissao | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                                        <td>
+                                            @if (cert.caminhoArquivoPdf) {
+                                                <button
+                                                    type="button"
+                                                    class="btn-primario"
+                                                    (click)="abrirPdfCertidao(cert.id)"
+                                                >
+                                                    Visualizar PDF
+                                                </button>
+                                            } @else {
+                                                <span class="sem-pdf-modal">Sem PDF</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+
+                <!-- 4. CNJ / CNIA -->
+                <div class="secao-certidao-modal">
+                    <h3 class="titulo-secao-modal">4. CNJ / CNIA</h3>
+                    <div class="alerta-modal-indisponivel">
+                        <strong>Alerta:</strong> Nenhuma certidão disponível no momento — módulo CNJ / CNIA indisponível.
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 </div>
