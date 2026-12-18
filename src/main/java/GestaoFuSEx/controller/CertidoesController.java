@@ -1,5 +1,8 @@
 package GestaoFuSEx.controller;
 
+import GestaoFuSEx.DTO.AtualizarSessaoSicafRequestDTO;
+import GestaoFuSEx.DTO.StatusSessaoSicafDTO;
+import GestaoFuSEx.auth.Sessao;
 import GestaoFuSEx.entity.CategoriaCertidao;
 import GestaoFuSEx.entity.CertidoesEntity;
 import GestaoFuSEx.repository.CertidoesRepository;
@@ -25,6 +28,7 @@ public class CertidoesController {
 
     private final CertidoesService certidoesService;
     private final CertidoesRepository certidoesRepository;
+    private final Sessao sessao;
 
     @PostMapping("/tcu")
     public ResponseEntity<CertidoesEntity> emitirConsolidadaTcu(
@@ -32,6 +36,54 @@ public class CertidoesController {
             @RequestParam(required = false) String numeroNe) {
         CertidoesEntity emitida = certidoesService.consultarESalvarTcu(cnpj, numeroNe);
         return ResponseEntity.status(HttpStatus.CREATED).body(emitida);
+    }
+
+    @PostMapping("/sicaf")
+    public ResponseEntity<CertidoesEntity> emitirSicaf(
+            @RequestParam String cnpj,
+            @RequestParam(required = false) String numeroNe,
+            @RequestParam(required = false) String viewStateInicial) {
+        try {
+            CertidoesEntity emitida = certidoesService.consultarESalvarSicaf(cnpj, numeroNe, viewStateInicial);
+            return ResponseEntity.status(HttpStatus.CREATED).body(emitida);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), ex);
+        }
+    }
+
+    @PutMapping("/sicaf/sessao")
+    public ResponseEntity<StatusSessaoSicafDTO> atualizarSessaoSicaf(
+            @RequestBody AtualizarSessaoSicafRequestDTO request) {
+        if (request == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Corpo da requisição de sessão é obrigatório.");
+        }
+        try {
+            sessao.atualizarSessaoSicaf(request.cookie(), request.userAgent());
+            return ResponseEntity.ok(montarStatusSessaoSicaf());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
+    }
+
+    @GetMapping("/sicaf/sessao")
+    public ResponseEntity<StatusSessaoSicafDTO> consultarStatusSessaoSicaf() {
+        return ResponseEntity.ok(montarStatusSessaoSicaf());
+    }
+
+    @DeleteMapping("/sicaf/sessao")
+    public ResponseEntity<StatusSessaoSicafDTO> limparSessaoSicaf() {
+        sessao.limparSessaoSicaf();
+        return ResponseEntity.ok(montarStatusSessaoSicaf());
+    }
+
+    private StatusSessaoSicafDTO montarStatusSessaoSicaf() {
+        return new StatusSessaoSicafDTO(
+                sessao.possuiSessaoAtiva(),
+                sessao.getUserAgentSicaf(),
+                sessao.getAtualizadoEm()
+        );
     }
 
     @GetMapping

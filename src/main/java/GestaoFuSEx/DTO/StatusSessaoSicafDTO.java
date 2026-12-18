@@ -1,4 +1,10 @@
 package GestaoFuSEx.DTO;
 
-public class StatusSessaoSicafDTO {
+import java.time.LocalDateTime;
+
+public record StatusSessaoSicafDTO(
+        boolean sessaoAtiva,
+        String userAgent,
+        LocalDateTime atualizadoEm
+) {
 }

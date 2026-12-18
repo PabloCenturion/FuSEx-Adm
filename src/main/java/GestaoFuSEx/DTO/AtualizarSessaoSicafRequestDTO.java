@@ -1,4 +1,7 @@
 package GestaoFuSEx.DTO;
 
-public class AtualizarSessaoSicafRequest {
+public record AtualizarSessaoSicafRequestDTO(
+        String cookie,
+        String userAgent
+) {
 }
