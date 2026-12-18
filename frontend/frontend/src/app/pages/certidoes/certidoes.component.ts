@@ -5,8 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
-
-export type TipoCertidaoMensal = 'SICAF' | 'CADIN' | 'TCU_CONSOLIDADA' | 'CNJ_CNIA';
+export type TipoCertidaoMensal = 'SICAF' | 'CADIN' | 'TCU_CONSOLIDADA';
 
 export type StatusCertidao = 'PENDENTE' | 'EMITIDA' | 'ALERTA' | 'PROCESSANDO';
 
@@ -43,6 +42,13 @@ export interface CertidaoSalvaApi {
   caminhoArquivoPdf?: string | null;
 }
 
+export interface StatusSessaoSicafApi {
+  ativa?: boolean;
+  ativo?: boolean;
+  userAgent?: string | null;
+  atualizadoEm?: string | null;
+}
+
 interface OcsApiRaw {
   id?: number | string;
   nome?: string | null;
@@ -63,6 +69,8 @@ export class CertidoesComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = 'http://localhost:8080/api';
 
+  private readonly totalCertidoesPacote = 3;
+
   itens: OcsCertidoesItem[] = [];
   termoBusca = '';
   filtroSituacao: 'TODOS' | 'PENDENTES' | 'EMITIDAS' | 'SELECIONADOS' = 'TODOS';
@@ -71,6 +79,13 @@ export class CertidoesComponent implements OnInit {
   processandoLote = false;
   mensagemStatus = '';
   erroStatus = '';
+
+  // Controle de sessão autenticada do SICAF no backend
+  sessaoSicafAtiva = false;
+  sessaoSicafAtualizadaEm = '';
+  cookieSicafInput = '';
+  userAgentSicafInput = '';
+  salvandoSessaoSicaf = false;
 
   // Modal / painel de certidões já emitidas da OCS selecionada
   modalOcsAberto = false;
@@ -96,17 +111,13 @@ export class CertidoesComponent implements OnInit {
     {
       tipo: 'TCU_CONSOLIDADA',
       titulo: '3. Consolidada TCU',
-      detalhe: 'TCU, CEIS (Inidôneas/Suspensas) e CNEP (Punidas)'
-    },
-    {
-      tipo: 'CNJ_CNIA',
-      titulo: '4. CNJ / CNIA',
-      detalhe: 'Improbidade administrativa e inelegibilidade'
+      detalhe: 'TCU, CEIS, CNEP e CNJ/CNIA (já incluídos no PDF)'
     }
   ];
 
   ngOnInit(): void {
     this.carregarCnpjs();
+    this.consultarStatusSessaoSicaf();
   }
 
   get itensFiltrados(): OcsCertidoesItem[] {
@@ -116,8 +127,8 @@ export class CertidoesComponent implements OnInit {
       const bateFiltro =
         this.filtroSituacao === 'TODOS' ||
         (this.filtroSituacao === 'SELECIONADOS' && item.selecionado) ||
-        (this.filtroSituacao === 'EMITIDAS' && this.contarEmitidas(item) === 4) ||
-        (this.filtroSituacao === 'PENDENTES' && this.contarEmitidas(item) < 4);
+        (this.filtroSituacao === 'EMITIDAS' && this.contarEmitidas(item) === this.totalCertidoesPacote) ||
+        (this.filtroSituacao === 'PENDENTES' && this.contarEmitidas(item) < this.totalCertidoesPacote);
 
       const bateTexto =
         !termo ||
@@ -146,11 +157,11 @@ export class CertidoesComponent implements OnInit {
   }
 
   get totalPacotesCompletos(): number {
-    return this.itens.filter((i) => this.contarEmitidas(i) === 4).length;
+    return this.itens.filter((i) => this.contarEmitidas(i) === this.totalCertidoesPacote).length;
   }
 
   get totalPacotesPendentes(): number {
-    return this.itens.filter((i) => this.contarEmitidas(i) < 4).length;
+    return this.itens.filter((i) => this.contarEmitidas(i) < this.totalCertidoesPacote).length;
   }
 
   carregarCnpjs(): void {
@@ -168,6 +179,60 @@ export class CertidoesComponent implements OnInit {
         error: () => {
           this.carregando = false;
           this.erroStatus = 'Não foi possível carregar os CNPJs da base.';
+        }
+      });
+  }
+
+  consultarStatusSessaoSicaf(): void {
+    this.http
+      .get<StatusSessaoSicafApi>(`${this.apiUrl}/certidoes/sicaf/sessao`)
+      .pipe(catchError(() => of(null)))
+      .subscribe({
+        next: (status) => {
+          if (!status) return;
+          this.sessaoSicafAtiva = Boolean(status.ativa ?? status.ativo);
+          this.sessaoSicafAtualizadaEm = status.atualizadoEm
+            ? this.formatarDataHoraIso(status.atualizadoEm)
+            : '';
+          if (status.userAgent && !this.userAgentSicafInput.trim()) {
+            this.userAgentSicafInput = status.userAgent;
+          }
+        }
+      });
+  }
+
+  salvarSessaoSicaf(): void {
+    this.erroStatus = '';
+    this.mensagemStatus = '';
+
+    const cookieLimpo = this.cookieSicafInput.replace(/^cookie:\s*/i, '').trim();
+    if (!cookieLimpo) {
+      this.erroStatus = 'Informe o Cookie da sessão ativa do SICAF antes de salvar.';
+      return;
+    }
+
+    this.salvandoSessaoSicaf = true;
+    const payload: { cookie: string; userAgent?: string } = { cookie: cookieLimpo };
+    if (this.userAgentSicafInput.trim()) {
+      payload.userAgent = this.userAgentSicafInput.trim();
+    }
+
+    this.http
+      .put<StatusSessaoSicafApi>(`${this.apiUrl}/certidoes/sicaf/sessao`, payload)
+      .subscribe({
+        next: (res) => {
+          this.salvandoSessaoSicaf = false;
+          this.sessaoSicafAtiva = Boolean(res?.ativa ?? res?.ativo ?? true);
+          this.sessaoSicafAtualizadaEm = res?.atualizadoEm
+            ? this.formatarDataHoraIso(res.atualizadoEm)
+            : this.formatarDataHoraAtual();
+          this.mensagemStatus = 'Sessão do SICAF carregada com sucesso.';
+        },
+        error: (err) => {
+          this.salvandoSessaoSicaf = false;
+          this.sessaoSicafAtiva = false;
+          this.erroStatus =
+            err?.error?.message || 'Não foi possível carregar a sessão do SICAF.';
         }
       });
   }
@@ -198,16 +263,8 @@ export class CertidoesComponent implements OnInit {
           });
           this.certidoesHistoricoModal = ordenadas;
 
-          if (ordenadas.length > 0 && !item.certidoes.TCU_CONSOLIDADA.ultimaEmissao) {
-            const maisRecente = ordenadas[0];
-            const sit = String(maisRecente.situacao ?? '').toUpperCase();
-            item.certidoes.TCU_CONSOLIDADA = {
-              ...item.certidoes.TCU_CONSOLIDADA,
-              status:
-                sit === 'COM_PENDENCIA' || sit === 'INDISPONIVEL' ? 'ALERTA' : 'EMITIDA',
-              ultimaEmissao: this.formatarDataHoraIso(maisRecente.dataEmissao)
-            };
-          }
+          this.atualizarResumoComHistorico(item, ordenadas, 'CONSOLIDADA_TCU', 'TCU_CONSOLIDADA');
+          this.atualizarResumoComHistorico(item, ordenadas, 'SICAF', 'SICAF');
 
           this.carregandoHistorico = false;
         },
@@ -215,6 +272,30 @@ export class CertidoesComponent implements OnInit {
           this.carregandoHistorico = false;
         }
       });
+  }
+
+  private atualizarResumoComHistorico(
+    item: OcsCertidoesItem,
+    ordenadas: CertidaoSalvaApi[],
+    categoriaApi: string,
+    tipoLocal: TipoCertidaoMensal
+  ): void {
+    if (item.certidoes[tipoLocal].ultimaEmissao) return;
+
+    const maisRecente = ordenadas.find(
+      (c) => String(c.categoria ?? '').toUpperCase() === categoriaApi
+    );
+    if (!maisRecente) return;
+
+    const sit = String(maisRecente.situacao ?? '').toUpperCase();
+    item.certidoes[tipoLocal] = {
+      ...item.certidoes[tipoLocal],
+      status:
+        sit === 'COM_PENDENCIA' || sit === 'INDISPONIVEL' || sit === 'ERRO'
+          ? 'ALERTA'
+          : 'EMITIDA',
+      ultimaEmissao: this.formatarDataHoraIso(maisRecente.dataEmissao)
+    };
   }
 
   fecharDetalhesOcs(): void {
@@ -248,14 +329,14 @@ export class CertidoesComponent implements OnInit {
       };
     });
 
-    this.mensagemStatus = `Certidões (SICAF, CADIN, TCU Consolidada e CNJ/CNIA) geradas para ${item.nome} (${item.cnpj}).`;
+    this.mensagemStatus = `Certidões (SICAF, CADIN e TCU Consolidada) geradas para ${item.nome} (${item.cnpj}).`;
   }
 
   gerarCertidaoIndividual(item: OcsCertidoesItem, tipo: TipoCertidaoMensal): void {
     this.erroStatus = '';
     this.mensagemStatus = '';
 
-    if (tipo !== 'TCU_CONSOLIDADA') {
+    if (tipo !== 'TCU_CONSOLIDADA' && tipo !== 'SICAF') {
       const agora = this.formatarDataHoraAtual();
       item.certidoes[tipo] = {
         ...item.certidoes[tipo],
@@ -286,14 +367,21 @@ export class CertidoesComponent implements OnInit {
       params = params.set('numeroNe', referenciaNe);
     }
 
+    const endpoint =
+      tipo === 'SICAF'
+        ? `${this.apiUrl}/certidoes/sicaf`
+        : `${this.apiUrl}/certidoes/tcu`;
+
     this.http
-      .post<any>(`${this.apiUrl}/certidoes/tcu`, null, { params })
+      .post<CertidaoSalvaApi>(endpoint, null, { params })
       .subscribe({
         next: (res) => {
           const agora = this.formatarDataHoraAtual();
           const situacaoApi = String(res?.situacao ?? '').toUpperCase();
           const novoStatus: StatusCertidao =
-            situacaoApi === 'COM_PENDENCIA' || situacaoApi === 'INDISPONIVEL'
+            situacaoApi === 'COM_PENDENCIA' ||
+            situacaoApi === 'INDISPONIVEL' ||
+            situacaoApi === 'ERRO'
               ? 'ALERTA'
               : 'EMITIDA';
 
@@ -303,7 +391,11 @@ export class CertidoesComponent implements OnInit {
             ultimaEmissao: agora
           };
 
-          this.mensagemStatus = `TCU Consolidada emitida para ${item.nome} (${item.cnpj}).`;
+          if (tipo === 'SICAF') {
+            this.sessaoSicafAtiva = true;
+          }
+
+          this.mensagemStatus = `${item.certidoes[tipo].nomeCurto} emitida para ${item.nome} (${item.cnpj}).`;
 
           if (this.modalOcsAberto && this.ocsSelecionadaModal?.cnpjLimpo === item.cnpjLimpo) {
             this.abrirDetalhesOcs(item);
@@ -314,9 +406,15 @@ export class CertidoesComponent implements OnInit {
             ...item.certidoes[tipo],
             status: 'PENDENTE'
           };
+          if (tipo === 'SICAF' && err?.status === 422) {
+            const msg = String(err?.error?.message ?? '').toLowerCase();
+            if (msg.includes('sessão') || msg.includes('sessao') || msg.includes('cookie')) {
+              this.sessaoSicafAtiva = false;
+            }
+          }
           this.erroStatus =
             err?.error?.message ||
-            `Falha ao emitir TCU Consolidada para ${item.nome} (${item.cnpj}).`;
+            `Falha ao emitir ${item.certidoes[tipo].nomeCurto} para ${item.nome} (${item.cnpj}).`;
         }
       });
   }
@@ -359,7 +457,7 @@ export class CertidoesComponent implements OnInit {
     }
 
     this.processandoLote = false;
-    this.mensagemStatus = `Geração coletiva concluída para ${alvo.length} CNPJ(s) (SICAF, CADIN, TCU Consolidada e CNJ/CNIA).`;
+    this.mensagemStatus = `Geração coletiva concluída para ${alvo.length} CNPJ(s) (SICAF, CADIN e TCU Consolidada).`;
   }
 
   contarEmitidas(item: OcsCertidoesItem): number {
@@ -473,13 +571,7 @@ export class CertidoesComponent implements OnInit {
       TCU_CONSOLIDADA: {
         tipo: 'TCU_CONSOLIDADA',
         nomeCurto: 'TCU / CEIS / CNEP',
-        descricao: 'Consulta Consolidada de Pessoa Jurídica (TCU, CEIS e CNEP)',
-        status: 'PENDENTE'
-      },
-      CNJ_CNIA: {
-        tipo: 'CNJ_CNIA',
-        nomeCurto: 'CNJ / CNIA',
-        descricao: 'Improbidade administrativa via Consulta Consolidada / CNJ',
+        descricao: 'Consulta Consolidada de Pessoa Jurídica (TCU, CEIS, CNEP e CNJ/CNIA)',
         status: 'PENDENTE'
       }
     };

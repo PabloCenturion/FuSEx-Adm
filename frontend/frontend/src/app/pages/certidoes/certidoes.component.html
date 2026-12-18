@@ -7,7 +7,7 @@
                 <span class="subtitulo-om">EXÉRCITO BRASILEIRO · CONTROLE MENSAL DE REGULARIDADE</span>
                 <h1>Certidões Mensais por CNPJ (OCS)</h1>
                 <span class="timestamp-sync">
-                    SICAF · CADIN · Consulta Consolidada TCU (CEIS/CNEP) · CNJ / CNIA (Improbidade)
+                    SICAF · CADIN · Consulta Consolidada TCU (CEIS / CNEP / CNJ)
                 </span>
             </div>
         </div>
@@ -48,10 +48,10 @@
         <div class="card card-ressarcimento">
             <div class="card-topo">
                 <h3>Pacotes Completos</h3>
-                <span class="badge-modulo badge-fusex">4 de 4</span>
+                <span class="badge-modulo badge-fusex">3 de 3</span>
             </div>
             <p class="valor-principal">{{ totalPacotesCompletos }}</p>
-            <span class="subinfo">Com SICAF, CADIN, TCU e CNJ gerados</span>
+            <span class="subinfo">Com SICAF, CADIN e TCU Consolidada gerados</span>
         </div>
 
         <div class="card card-certidoes">
@@ -73,12 +73,60 @@
         </div>
     </section>
 
+    <!-- SESSÃO AUTENTICADA DO SICAF -->
+    <section class="painel-sessao-sicaf">
+        <div class="sessao-sicaf-topo">
+            <div>
+                <strong>Sessão SICAF (ComprasNet):</strong>
+                @if (sessaoSicafAtiva) {
+                    <span class="badge-sessao-ativa">Ativa</span>
+                    @if (sessaoSicafAtualizadaEm) {
+                        <span class="subtexto-sessao">· Atualizada em {{ sessaoSicafAtualizadaEm }}</span>
+                    }
+                } @else {
+                    <span class="badge-sessao-inativa">Não configurada / Expirada</span>
+                }
+            </div>
+            <button
+                type="button"
+                class="btn-secundario"
+                (click)="consultarStatusSessaoSicaf()"
+                [disabled]="salvandoSessaoSicaf"
+            >
+                Verificar Sessão
+            </button>
+        </div>
+
+        <div class="sessao-sicaf-campos">
+            <input
+                type="text"
+                class="campo-sessao-cookie"
+                [(ngModel)]="cookieSicafInput"
+                placeholder="Cole o Cookie da sessão do SICAF (ex.: JSESSIONID=...)"
+            />
+            <input
+                type="text"
+                class="campo-sessao-ua"
+                [(ngModel)]="userAgentSicafInput"
+                placeholder="User-Agent do navegador (opcional)"
+            />
+            <button
+                type="button"
+                class="btn-primario"
+                (click)="salvarSessaoSicaf()"
+                [disabled]="salvandoSessaoSicaf"
+            >
+                {{ salvandoSessaoSicaf ? 'Salvando...' : 'Salvar Sessão SICAF' }}
+            </button>
+        </div>
+    </section>
+
     <!-- BARRA DE AÇÃO COLETIVA -->
     <section class="barra-lote">
         <div class="lote-info">
-            <strong>Geração Coletiva:</strong>
+            <strong>Emissão Individual:</strong>
             <span>
-                Apenas a emissão individual da Consolidada TCU está ativa no momento. Clique na OCS para ver PDFs já emitidos.
+                A emissão individual do SICAF e da Consolidada TCU está ativa. Clique na OCS para ver PDFs já emitidos.
             </span>
         </div>
 
@@ -113,7 +161,7 @@
         </div>
     </section>
 
-    <!-- TABELA DE CNPJS E 4 CERTIDÕES -->
+    <!-- TABELA DE CNPJS E CERTIDÕES -->
     <section class="painel-tabela">
         <div class="tabela-header">
             <div class="abas-tabela">
@@ -171,7 +219,6 @@
                         <th>1. SICAF</th>
                         <th>2. CADIN</th>
                         <th>3. TCU Consolidada</th>
-                        <th>4. CNJ / CNIA</th>
                         <th>Ação Individual</th>
                     </tr>
                 </thead>
@@ -204,13 +251,13 @@
                                 }
                                 <div class="subtexto-tabela">
                                     <span class="tag-esp">{{ item.especialidade }}</span>
-                                    · <strong>{{ contarEmitidas(item) }}/4</strong> emitidas
+                                    · <strong>{{ contarEmitidas(item) }}/3</strong> emitidas
                                 </div>
                             </td>
 
                             @for (def of definicoesCertidoes; track def.tipo) {
                                 <td>
-                                    @if (def.tipo === 'TCU_CONSOLIDADA') {
+                                    @if (def.tipo === 'TCU_CONSOLIDADA' || def.tipo === 'SICAF') {
                                         <button
                                             type="button"
                                             class="btn-certidao"
@@ -258,13 +305,13 @@
                                     [disabled]="true"
                                     title="Gerar Todas (indisponivel no momento)"
                                 >
-                                    Gerar Todas (4) (indisponivel no momento)
+                                    Gerar Todas (3) (indisponivel no momento)
                                 </button>
                             </td>
                         </tr>
                     } @empty {
                         <tr>
-                            <td colspan="7" class="vazio-tabela">
+                            <td colspan="6" class="vazio-tabela">
                                 Nenhum CNPJ encontrado para os filtros selecionados.
                             </td>
                         </tr>
@@ -307,11 +354,54 @@
                 </div>
 
                 <!-- 1. SICAF -->
-                <div class="secao-certidao-modal">
-                    <h3 class="titulo-secao-modal">1. SICAF</h3>
-                    <div class="alerta-modal-indisponivel">
-                        <strong>Alerta:</strong> Nenhuma certidão disponível no momento — módulo SICAF indisponível.
-                    </div>
+                <div class="secao-certidao-modal secao-ativa-modal">
+                    <h3 class="titulo-secao-modal">1. SICAF (mais recentes primeiro)</h3>
+
+                    @if (carregandoHistorico) {
+                        <p class="texto-vazio-modal">Carregando certidões SICAF salvas...</p>
+                    } @else {
+                        @let certidoesSicafModal = certidoesHistoricoModal | slice:0:certidoesHistoricoModal.length;
+                        @if (certidoesSicafModal.length > 0) {
+                            <table class="tabela-historico-modal">
+                                <thead>
+                                    <tr>
+                                        <th>Categoria</th>
+                                        <th>Situação</th>
+                                        <th>Emissão</th>
+                                        <th>PDF</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (cert of certidoesSicafModal; track cert.id) {
+                                        @if ((cert.categoria || '').toUpperCase() === 'SICAF') {
+                                            <tr>
+                                                <td><strong>{{ cert.categoria }}</strong></td>
+                                                <td>{{ cert.situacao || 'EMITIDA' }}</td>
+                                                <td>{{ cert.dataEmissao ? (cert.dataEmissao | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                                                <td>
+                                                    @if (cert.caminhoArquivoPdf) {
+                                                        <button
+                                                            type="button"
+                                                            class="btn-primario"
+                                                            (click)="abrirPdfCertidao(cert.id)"
+                                                        >
+                                                            Visualizar PDF
+                                                        </button>
+                                                    } @else {
+                                                        <span class="sem-pdf-modal">Sem PDF</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        } @else {
+                            <div class="alerta-modal-vazio">
+                                <strong>Alerta:</strong> Nenhuma certidão SICAF emitida anteriormente para este CNPJ.
+                            </div>
+                        }
+                    }
                 </div>
 
                 <!-- 2. CADIN -->
@@ -324,7 +414,7 @@
 
                 <!-- 3. TCU CONSOLIDADA -->
                 <div class="secao-certidao-modal secao-ativa-modal">
-                    <h3 class="titulo-secao-modal">3. TCU Consolidada (mais recentes primeiro)</h3>
+                    <h3 class="titulo-secao-modal">3. TCU Consolidada — incl. CNJ/CNIA (mais recentes primeiro)</h3>
 
                     @if (carregandoHistorico) {
                         <p class="texto-vazio-modal">Carregando certidões salvas...</p>
@@ -344,36 +434,30 @@
                             </thead>
                             <tbody>
                                 @for (cert of certidoesHistoricoModal; track cert.id) {
-                                    <tr>
-                                        <td><strong>{{ cert.categoria || 'CONSOLIDADA_TCU' }}</strong></td>
-                                        <td>{{ cert.situacao || 'EMITIDA' }}</td>
-                                        <td>{{ cert.dataEmissao ? (cert.dataEmissao | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
-                                        <td>
-                                            @if (cert.caminhoArquivoPdf) {
-                                                <button
-                                                    type="button"
-                                                    class="btn-primario"
-                                                    (click)="abrirPdfCertidao(cert.id)"
-                                                >
-                                                    Visualizar PDF
-                                                </button>
-                                            } @else {
-                                                <span class="sem-pdf-modal">Sem PDF</span>
-                                            }
-                                        </td>
-                                    </tr>
+                                    @if ((cert.categoria || 'CONSOLIDADA_TCU').toUpperCase() === 'CONSOLIDADA_TCU') {
+                                        <tr>
+                                            <td><strong>{{ cert.categoria || 'CONSOLIDADA_TCU' }}</strong></td>
+                                            <td>{{ cert.situacao || 'EMITIDA' }}</td>
+                                            <td>{{ cert.dataEmissao ? (cert.dataEmissao | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                                            <td>
+                                                @if (cert.caminhoArquivoPdf) {
+                                                    <button
+                                                        type="button"
+                                                        class="btn-primario"
+                                                        (click)="abrirPdfCertidao(cert.id)"
+                                                    >
+                                                        Visualizar PDF
+                                                    </button>
+                                                } @else {
+                                                    <span class="sem-pdf-modal">Sem PDF</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
                                 }
                             </tbody>
                         </table>
                     }
-                </div>
-
-                <!-- 4. CNJ / CNIA -->
-                <div class="secao-certidao-modal">
-                    <h3 class="titulo-secao-modal">4. CNJ / CNIA</h3>
-                    <div class="alerta-modal-indisponivel">
-                        <strong>Alerta:</strong> Nenhuma certidão disponível no momento — módulo CNJ / CNIA indisponível.
-                    </div>
                 </div>
             </div>
         </div>
